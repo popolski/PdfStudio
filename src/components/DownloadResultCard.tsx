@@ -16,7 +16,7 @@ export function DownloadResultCard({ fileSizeBytes, onDownload, onReset, compact
   return (
     <div className={`flex flex-col items-center text-center ${compact ? 'gap-2 lg:gap-3' : 'gap-3 rounded-2xl border border-line bg-white p-6 shadow-sm'}`}>
       <p className="font-semibold text-green-800">Votre fichier est prêt ({formatSize(fileSizeBytes)})</p>
-      <div className={`flex gap-3 ${compact ? 'w-full *:flex-1 lg:flex-col' : 'flex-wrap justify-center'}`}>
+      <div className={`flex gap-3 ${compact ? 'w-full flex-wrap *:flex-1 lg:flex-col' : 'flex-wrap justify-center'}`}>
         <button
           type="button"
           onClick={onDownload}
