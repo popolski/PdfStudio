@@ -40,6 +40,12 @@ export function PdfToImagesTool() {
     setResult(blob)
   }
 
+  // Toute modification des pages périme le fichier déjà généré : on le retire pour ne pas le laisser télécharger.
+  function updatePages(action: Parameters<typeof dispatch>[0]) {
+    setResult(null)
+    dispatch(action)
+  }
+
   return (
     <ToolLayout title="PDF vers images" description="Exportez chaque page sélectionnée en image PNG.">
       {!sourceBytes && (
@@ -52,7 +58,7 @@ export function PdfToImagesTool() {
             <span>{fileName} — {selectedPageNumbers.length} / {pages.length} page(s) sélectionnée(s)</span>
             <button
               type="button"
-              onClick={() => dispatch({ type: 'SELECT_ALL' })}
+              onClick={() => updatePages({ type: 'SELECT_ALL' })}
               className="rounded-md border border-gray-300 px-3 py-1 font-medium text-gray-700 hover:bg-gray-50"
             >
               Tout sélectionner
@@ -61,8 +67,8 @@ export function PdfToImagesTool() {
           <PageThumbnailGrid
             pages={pages}
             selectable
-            onReorder={(fromId, toId) => dispatch({ type: 'REORDER', fromId, toId })}
-            onToggleSelect={(id) => dispatch({ type: 'TOGGLE_SELECT', id })}
+            onReorder={(fromId, toId) => updatePages({ type: 'REORDER', fromId, toId })}
+            onToggleSelect={(id) => updatePages({ type: 'TOGGLE_SELECT', id })}
           />
 
           {result ? (

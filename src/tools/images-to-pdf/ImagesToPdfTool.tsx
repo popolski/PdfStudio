@@ -54,6 +54,12 @@ export function ImagesToPdfTool() {
     setResult(bytes)
   }
 
+  // Toute modification des pages périme le fichier déjà généré : on le retire pour ne pas le laisser télécharger.
+  function updatePages(action: Parameters<typeof dispatch>[0]) {
+    setResult(null)
+    dispatch(action)
+  }
+
   return (
     <ToolLayout title="Images vers PDF" description="Convertissez vos images (JPG, PNG) en un document PDF unique.">
       <PdfDropzone
@@ -69,8 +75,8 @@ export function ImagesToPdfTool() {
           <p className="text-sm text-gray-500">{pages.length} image(s) — glissez pour réordonner</p>
           <PageThumbnailGrid
             pages={pages}
-            onReorder={(fromId, toId) => dispatch({ type: 'REORDER', fromId, toId })}
-            onDelete={(id) => dispatch({ type: 'DELETE_PAGE', id })}
+            onReorder={(fromId, toId) => updatePages({ type: 'REORDER', fromId, toId })}
+            onDelete={(id) => updatePages({ type: 'DELETE_PAGE', id })}
           />
 
           {result ? (

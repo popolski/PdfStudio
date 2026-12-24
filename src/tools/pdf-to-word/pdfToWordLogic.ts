@@ -55,6 +55,14 @@ async function extractLines(page: PDFPageProxy): Promise<LineInfo[]> {
   })
 }
 
+type ImageObject = { bitmap?: ImageBitmap; width: number; height: number }
+
+/** pdf.js range les images partagées entre plusieurs pages (préfixe « g_ ») à part : les chercher dans `page.objs` attendrait sans fin. */
+export function getImageObject(page: PDFPageProxy, objId: string): Promise<ImageObject | null> {
+  const store = objId.startsWith('g_') ? page.commonObjs : page.objs
+  return new Promise((resolve) => store.get(objId, resolve))
+}
+
 /** Extrait les images peintes sur la page (hors masques/images en ligne) avec leur position, en suivant la pile de transformations (q/Q/cm) de la liste d'opérations. */
 async function extractImages(page: PDFPageProxy): Promise<ImageBlock[]> {
   const opList = await page.getOperatorList()
@@ -75,9 +83,7 @@ async function extractImages(page: PDFPageProxy): Promise<ImageBlock[]> {
     } else if (fn === OPS.paintImageXObject) {
       const objId = args[0] as string
       // eslint-disable-next-line no-await-in-loop
-      const imgObj = await new Promise<{ bitmap?: ImageBitmap; width: number; height: number } | null>((resolve) =>
-        page.objs.get(objId, resolve),
-      )
+      const imgObj = await getImageObject(page, objId)
       if (!imgObj || !imgObj.bitmap) continue
 
       const corners = [

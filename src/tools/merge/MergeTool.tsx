@@ -8,6 +8,7 @@ import { usePageEntries } from '../../lib/pdf/usePageEntries'
 import { loadPageEntries } from '../../lib/pdf/loadPageEntries'
 import { downloadBytes } from '../../lib/pdf/download'
 import { applyMerge } from './mergeLogic'
+import { loadEach } from './loadFiles'
 
 let fileCounter = 0
 
@@ -18,13 +19,13 @@ export function MergeTool() {
 
   async function handleFiles(files: File[]) {
     setResult(null)
-    for (const file of files) {
+    await loadEach(files, async (file) => {
       const bytes = await file.arrayBuffer()
       const fileId = `f${fileCounter++}`
       const entries = await loadPageEntries({ id: fileId, name: file.name, bytes })
       sourcesRef.current.set(fileId, bytes)
       dispatch({ type: 'ADD_PAGES', pages: entries })
-    }
+    })
   }
 
   function reset() {

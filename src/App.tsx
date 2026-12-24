@@ -1,6 +1,7 @@
 import { Suspense, lazy } from 'react'
 import { BrowserRouter, Routes, Route } from 'react-router-dom'
 import { Home } from './routes/Home'
+import { NotFound } from './routes/NotFound'
 
 const OrganizeTool = lazy(() => import('./tools/organize/OrganizeTool').then((m) => ({ default: m.OrganizeTool })))
 const MergeTool = lazy(() => import('./tools/merge/MergeTool').then((m) => ({ default: m.MergeTool })))
@@ -44,6 +45,7 @@ function App() {
             <Route path="/pdf-vers-word" element={<PdfToWordTool />} />
             <Route path="/pdf-vers-excel" element={<PdfToExcelTool />} />
             <Route path="/image-vers-texte" element={<ImageToTextTool />} />
+            <Route path="*" element={<NotFound />} />
           </Routes>
         </Suspense>
       </div>

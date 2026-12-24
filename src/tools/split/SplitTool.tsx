@@ -52,6 +52,12 @@ export function SplitTool() {
     else downloadBlob(result.data as Blob, `pages-${fileName.replace(/\.pdf$/i, '')}.zip`)
   }
 
+  // Toute modification des pages périme le fichier déjà généré : on le retire pour ne pas le laisser télécharger.
+  function updatePages(action: Parameters<typeof dispatch>[0]) {
+    setResult(null)
+    dispatch(action)
+  }
+
   return (
     <ToolLayout title="Diviser un PDF" description="Sélectionnez les pages à extraire, en un seul fichier ou en pages séparées.">
       {!sourceBytes && (
@@ -64,7 +70,7 @@ export function SplitTool() {
             <span>{fileName} — {selectedIndices.length} / {pages.length} page(s) sélectionnée(s)</span>
             <button
               type="button"
-              onClick={() => dispatch({ type: 'SELECT_ALL' })}
+              onClick={() => updatePages({ type: 'SELECT_ALL' })}
               className="rounded-md border border-gray-300 px-3 py-1 font-medium text-gray-700 hover:bg-gray-50"
             >
               Tout sélectionner
@@ -73,8 +79,8 @@ export function SplitTool() {
           <PageThumbnailGrid
             pages={pages}
             selectable
-            onReorder={(fromId, toId) => dispatch({ type: 'REORDER', fromId, toId })}
-            onToggleSelect={(id) => dispatch({ type: 'TOGGLE_SELECT', id })}
+            onReorder={(fromId, toId) => updatePages({ type: 'REORDER', fromId, toId })}
+            onToggleSelect={(id) => updatePages({ type: 'TOGGLE_SELECT', id })}
           />
 
           {result ? (

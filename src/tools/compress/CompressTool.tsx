@@ -4,6 +4,7 @@ import { PdfDropzone } from '../../components/PdfDropzone'
 import { ProcessingButton } from '../../components/ProcessingButton'
 import { DownloadResultCard } from '../../components/DownloadResultCard'
 import { downloadBytes } from '../../lib/pdf/download'
+import { toUserMessage } from '../../lib/pdf/userError'
 import { compressPdfLight, compressPdfAggressive, estimateAggressiveCompression, type CompressionEstimate } from './compressLogic'
 
 type Mode = 'light' | 'aggressive'
@@ -21,6 +22,7 @@ export function CompressTool() {
   const [quality, setQuality] = useState(60)
   const [estimate, setEstimate] = useState<CompressionEstimate | null>(null)
   const [isEstimating, setIsEstimating] = useState(false)
+  const [estimateError, setEstimateError] = useState<string | null>(null)
   const [result, setResult] = useState<Uint8Array | null>(null)
 
   async function handleFiles(files: File[]) {
@@ -39,6 +41,7 @@ export function CompressTool() {
   }
 
   useEffect(() => {
+    setEstimateError(null)
     if (!sourceBytes || mode !== 'aggressive') {
       setEstimate(null)
       return
@@ -46,12 +49,18 @@ export function CompressTool() {
     let cancelled = false
     setIsEstimating(true)
     const timeout = setTimeout(() => {
-      estimateAggressiveCompression(sourceBytes, quality / 100).then((result) => {
-        if (!cancelled) {
-          setEstimate(result)
-          setIsEstimating(false)
-        }
-      })
+      estimateAggressiveCompression(sourceBytes, quality / 100)
+        .then((result) => {
+          if (!cancelled) setEstimate(result)
+        })
+        .catch((err: unknown) => {
+          if (cancelled) return
+          setEstimate(null)
+          setEstimateError(toUserMessage(err, 'Estimation impossible : ce fichier est abîmé ou illisible.'))
+        })
+        .finally(() => {
+          if (!cancelled) setIsEstimating(false)
+        })
     }, 250)
     return () => {
       cancelled = true
@@ -131,6 +140,7 @@ export function CompressTool() {
                   </label>
                   <div className="rounded-lg border border-gray-200 bg-white p-3 text-center text-sm">
                     {isEstimating && <span className="text-gray-400">Estimation en cours…</span>}
+                    {!isEstimating && estimateError && <span className="text-red-600">{estimateError}</span>}
                     {!isEstimating && estimate && estimate.savingsPercent > 0 && (
                       <span>
                         Estimation : <strong>{formatSize(estimate.estimatedSize)}</strong> (

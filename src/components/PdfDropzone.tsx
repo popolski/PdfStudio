@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState, type DragEvent } from 'react'
 import { acceptsFile } from './acceptsFile'
+import { toUserMessage } from '../lib/pdf/userError'
 
 interface PdfDropzoneProps {
   accept: string
@@ -26,8 +27,8 @@ export function PdfDropzone({ accept, multiple = false, compact = false, label, 
     setError(accepted.length < files.length ? 'Certains fichiers ont été ignorés : format non pris en charge.' : null)
     try {
       await onFiles(multiple ? accepted : [accepted[0]])
-    } catch {
-      setError("Impossible d'ouvrir ce fichier. Vérifiez son format ou son état.")
+    } catch (err) {
+      setError(toUserMessage(err, "Impossible d'ouvrir ce fichier. Vérifiez son format ou son état."))
     }
   }, [accept, multiple, onFiles])
 

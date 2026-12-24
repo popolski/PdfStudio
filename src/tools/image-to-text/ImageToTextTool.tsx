@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { ToolLayout } from '../../components/ToolLayout'
 import { PdfDropzone } from '../../components/PdfDropzone'
 import { downloadBlob } from '../../lib/pdf/download'
+import { toUserMessage } from '../../lib/pdf/userError'
 import { recognizeImageText, OCR_LANGUAGES } from './imageToTextLogic'
 
 export function ImageToTextTool() {
@@ -37,7 +38,7 @@ export function ImageToTextTool() {
       })
       setText(result)
     } catch (err) {
-      setError(err instanceof Error ? err.message : "La reconnaissance a échoué.")
+      setError(toUserMessage(err, "La reconnaissance a échoué. Vérifiez l'image et votre connexion internet."))
     } finally {
       setIsRunning(false)
     }

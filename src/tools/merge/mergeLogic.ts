@@ -1,13 +1,21 @@
 import { PDFDocument, degrees } from 'pdf-lib'
 import type { PageEntry } from '../../types/pdf'
+import { UserError, toUserMessage } from '../../lib/pdf/userError'
 
 export async function applyMerge(
   sources: Map<string, ArrayBuffer>,
   pages: PageEntry[],
 ): Promise<Uint8Array> {
   const sourceDocs = new Map<string, PDFDocument>()
-  for (const [fileId, bytes] of sources) {
-    sourceDocs.set(fileId, await PDFDocument.load(bytes))
+  // On part des pages gardées : un fichier dont toutes les pages ont été retirées ne doit pas bloquer la fusion.
+  for (const { sourceFileId, sourceFileName } of pages) {
+    const bytes = sources.get(sourceFileId)
+    if (!bytes || sourceDocs.has(sourceFileId)) continue
+    try {
+      sourceDocs.set(sourceFileId, await PDFDocument.load(bytes))
+    } catch (err) {
+      throw new UserError(`« ${sourceFileName} » : ${toUserMessage(err, 'Ce fichier est abîmé ou illisible.')}`)
+    }
   }
 
   const outputDoc = await PDFDocument.create()

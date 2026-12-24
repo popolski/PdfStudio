@@ -1,4 +1,5 @@
 import { useState, type ReactNode } from 'react'
+import { toUserMessage } from '../lib/pdf/userError'
 
 interface ProcessingButtonProps {
   label: string
@@ -18,7 +19,7 @@ export function ProcessingButton({ label, onClick, disabled, icon, fullWidth = f
     try {
       await onClick()
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Une erreur est survenue.')
+      setError(toUserMessage(err, "Le traitement a échoué. Vérifiez que le fichier n'est pas abîmé."))
     } finally {
       setIsProcessing(false)
     }
