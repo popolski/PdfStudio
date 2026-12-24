@@ -1,10 +1,12 @@
-import { useRef, useState } from 'react'
+import { useRef } from 'react'
 import { ToolLayout } from '../../components/ToolLayout'
 import { PdfDropzone } from '../../components/PdfDropzone'
 import { PageThumbnailGrid } from '../../components/PageThumbnailGrid'
 import { ProcessingButton } from '../../components/ProcessingButton'
-import { DownloadResultCard } from '../../components/DownloadResultCard'
-import { usePageEntries } from '../../lib/pdf/usePageEntries'
+import { ToolWorkspace } from '../../components/ToolWorkspace'
+import { useResult } from '../../lib/useResult'
+import { usePageEntries, type PagesAction } from '../../lib/pdf/usePageEntries'
+import { renderPagePreview } from '../../lib/pdf/thumbnail'
 import { loadPageEntries } from '../../lib/pdf/loadPageEntries'
 import { downloadBytes } from '../../lib/pdf/download'
 import { applyMerge } from './mergeLogic'
@@ -14,38 +16,38 @@ let fileCounter = 0
 
 export function MergeTool() {
   const sourcesRef = useRef<Map<string, ArrayBuffer>>(new Map())
-  const [pages, dispatch] = usePageEntries()
-  const [result, setResult] = useState<Uint8Array | null>(null)
+  const [pages, dispatch, canUndo] = usePageEntries()
+  const [result, clearResult, generate] = useResult<Uint8Array>()
 
-  async function handleFiles(files: File[]) {
-    setResult(null)
+  async function handleFiles(files: File[], onProgress: (detail: string) => void) {
     await loadEach(files, async (file) => {
       const bytes = await file.arrayBuffer()
       const fileId = `f${fileCounter++}`
-      const entries = await loadPageEntries({ id: fileId, name: file.name, bytes })
+      const entries = await loadPageEntries({ id: fileId, name: file.name, bytes }, onProgress)
       sourcesRef.current.set(fileId, bytes)
-      dispatch({ type: 'ADD_PAGES', pages: entries })
+      updatePages({ type: 'ADD_PAGES', pages: entries })
     })
   }
 
   function reset() {
     sourcesRef.current.clear()
-    setResult(null)
+    clearResult()
     dispatch({ type: 'CLEAR' })
   }
 
   async function handleApply() {
-    const bytes = await applyMerge(sourcesRef.current, pages)
-    setResult(bytes)
+    await generate(() => applyMerge(sourcesRef.current, pages))
   }
 
-  function updatePages(action: Parameters<typeof dispatch>[0]) {
-    setResult(null)
+  function updatePages(action: PagesAction) {
+    clearResult()
     dispatch(action)
   }
 
   const fileCount = new Set(pages.map((page) => page.sourceFileId)).size
-  const step = result ? 3 : pages.length > 0 ? 2 : 1
+  // Même vide, le document reste ouvert tant qu'on peut annuler le retrait des pages.
+  const isOpen = pages.length > 0 || canUndo
+  const step = result ? 3 : isOpen ? 2 : 1
 
   return (
     <ToolLayout title="Fusionner des PDF" description="Ajoutez vos fichiers, vérifiez l'ordre des pages, puis téléchargez le résultat.">
@@ -66,57 +68,38 @@ export function MergeTool() {
         ))}
       </ol>
 
-      <div className={pages.length > 0 ? 'grid items-start gap-5 lg:grid-cols-[minmax(0,1fr)_16rem]' : ''}>
-        <section className={pages.length > 0 ? 'min-w-0 rounded-2xl border border-line bg-white p-4 shadow-sm sm:p-6' : ''} aria-label="Fichiers et pages">
-          <PdfDropzone
-            accept="application/pdf"
-            multiple
-            compact={pages.length > 0}
-            label={pages.length > 0 ? 'Ajouter un autre PDF' : 'Glissez vos PDF ici'}
-            hint={pages.length > 0 ? 'Les nouvelles pages sont ajoutées à la fin' : 'ou cliquez pour en choisir plusieurs'}
-            features={['Assembler plusieurs PDF', "Changer l'ordre des pages", 'Télécharger un seul document']}
-            onFiles={handleFiles}
-          />
+      <PdfDropzone
+        accept="application/pdf"
+        multiple
+        compact={isOpen}
+        label={isOpen ? 'Ajouter un autre PDF' : 'Glissez vos PDF ici'}
+        hint={isOpen ? 'Les nouvelles pages sont ajoutées à la fin' : 'ou cliquez pour en choisir plusieurs'}
+        features={['Assembler plusieurs PDF', "Changer l'ordre des pages", 'Télécharger un seul document']}
+        onFiles={handleFiles}
+      />
 
-          {pages.length > 0 && (
-            <div className="mt-7">
-              <div className="mb-4 flex flex-wrap items-baseline justify-between gap-2">
-                <h2 className="text-lg font-semibold text-ink">Pages du document</h2>
-                <p className="text-sm text-muted">{pages.length} page{pages.length > 1 ? 's' : ''} · {fileCount} fichier{fileCount > 1 ? 's' : ''}</p>
-              </div>
-              <p className="mb-4 text-sm text-muted">Glissez une page ou utilisez les flèches pour changer l'ordre.</p>
-              <PageThumbnailGrid
-                pages={pages}
-                onReorder={(fromId, toId) => updatePages({ type: 'REORDER', fromId, toId })}
-                onDelete={(id) => updatePages({ type: 'DELETE_PAGE', id })}
-                onRotate={(id) => updatePages({ type: 'ROTATE_PAGE', id })}
-              />
-            </div>
-          )}
-        </section>
-
-        {pages.length > 0 && (
-          <aside className="rounded-2xl border border-line bg-white p-5 shadow-sm lg:sticky lg:top-6" aria-label="Résultat de la fusion">
-            <h2 className="text-base font-semibold text-ink">Votre document</h2>
-            <p className="my-4 text-sm text-muted">{pages.length} page{pages.length > 1 ? 's' : ''} dans le fichier final</p>
-            {result ? (
-              <DownloadResultCard
-                compact
-                fileSizeBytes={result.byteLength}
-                onDownload={() => downloadBytes(result, 'fusion.pdf')}
-                onReset={reset}
-              />
-            ) : (
-              <div className="flex flex-col gap-3">
-                <ProcessingButton fullWidth label="Fusionner les PDF" onClick={handleApply} />
-                <button type="button" onClick={reset} className="rounded-lg border border-line px-5 py-2.5 font-medium text-muted hover:bg-brand-50">
-                  Tout effacer
-                </button>
-              </div>
-            )}
-          </aside>
-        )}
-      </div>
+      {isOpen && (
+        <div className="mt-5">
+          <ToolWorkspace
+            summary={`${pages.length} page${pages.length > 1 ? 's' : ''} · ${fileCount} fichier${fileCount > 1 ? 's' : ''}`}
+            undo={{ available: canUndo, onUndo: () => updatePages({ type: 'UNDO' }) }}
+            result={result && { sizeBytes: result.byteLength, onDownload: () => downloadBytes(result, 'fusion.pdf') }}
+            onReset={reset}
+            resetLabel="Tout effacer"
+            actions={<ProcessingButton fullWidth label="Fusionner les PDF" onClick={handleApply} disabled={pages.length === 0} />}
+          >
+            <h2 className="text-lg font-semibold text-ink">Pages du document</h2>
+            <p className="mb-4 mt-1 text-sm text-muted">Glissez une page ou utilisez les flèches pour changer l'ordre. Cliquez dessus pour l'agrandir.</p>
+            <PageThumbnailGrid
+              pages={pages}
+              getPreview={(page) => renderPagePreview(sourcesRef.current.get(page.sourceFileId)!, page)}
+              onReorder={(fromId, toId) => updatePages({ type: 'REORDER', fromId, toId })}
+              onDelete={(id) => updatePages({ type: 'DELETE_PAGE', id })}
+              onRotate={(id) => updatePages({ type: 'ROTATE_PAGE', id })}
+            />
+          </ToolWorkspace>
+        </div>
+      )}
     </ToolLayout>
   )
 }

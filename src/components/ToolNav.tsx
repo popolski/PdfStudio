@@ -37,7 +37,7 @@ export function ToolNav() {
   const otherIsActive = otherTools.some((tool) => tool.to === pathname)
 
   return (
-    <nav aria-label="Outils PDF" className="relative z-10 border-b border-line bg-white shadow-sm">
+    <nav aria-label="Outils PDF" className="relative z-20 border-b border-line bg-white shadow-sm">
       <div className="mx-auto grid max-w-6xl grid-cols-4 gap-1 px-2 py-2 sm:flex sm:flex-wrap sm:px-6">
         {mainTools.map((tool) => (
           <NavLink

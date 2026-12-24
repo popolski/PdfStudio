@@ -3,8 +3,11 @@ import { ToolLayout } from '../../components/ToolLayout'
 import { PdfDropzone } from '../../components/PdfDropzone'
 import { PageThumbnailGrid } from '../../components/PageThumbnailGrid'
 import { ProcessingButton } from '../../components/ProcessingButton'
-import { DownloadResultCard } from '../../components/DownloadResultCard'
-import { usePageEntries } from '../../lib/pdf/usePageEntries'
+import { ToolWorkspace } from '../../components/ToolWorkspace'
+import { useResult } from '../../lib/useResult'
+import { PageSelectionBar } from '../../components/PageSelectionBar'
+import { usePageEntries, type PagesAction } from '../../lib/pdf/usePageEntries'
+import { renderPagePreview } from '../../lib/pdf/thumbnail'
 import { loadPageEntries } from '../../lib/pdf/loadPageEntries'
 import { downloadBlob } from '../../lib/pdf/download'
 import { exportPagesAsImages } from './pdfToImagesLogic'
@@ -12,23 +15,23 @@ import { exportPagesAsImages } from './pdfToImagesLogic'
 export function PdfToImagesTool() {
   const [sourceBytes, setSourceBytes] = useState<ArrayBuffer | null>(null)
   const [fileName, setFileName] = useState('')
-  const [pages, dispatch] = usePageEntries()
-  const [result, setResult] = useState<Blob | null>(null)
+  const [pages, dispatch, canUndo] = usePageEntries()
+  const [result, clearResult, generate] = useResult<Blob>()
 
-  async function handleFiles(files: File[]) {
+  async function handleFiles(files: File[], onProgress: (detail: string) => void) {
     const file = files[0]
     const bytes = await file.arrayBuffer()
-    const entries = await loadPageEntries({ id: 'file', name: file.name, bytes })
+    const entries = await loadPageEntries({ id: 'file', name: file.name, bytes }, onProgress)
     setSourceBytes(bytes)
     setFileName(file.name)
-    setResult(null)
+    clearResult()
     dispatch({ type: 'ADD_PAGES', pages: entries.map((e) => ({ ...e, selected: true })) })
   }
 
   function reset() {
     setSourceBytes(null)
     setFileName('')
-    setResult(null)
+    clearResult()
     dispatch({ type: 'CLEAR' })
   }
 
@@ -36,13 +39,12 @@ export function PdfToImagesTool() {
 
   async function handleApply() {
     if (!sourceBytes) return
-    const blob = await exportPagesAsImages(sourceBytes, selectedPageNumbers, fileName.replace(/\.pdf$/i, ''))
-    setResult(blob)
+    await generate(() => exportPagesAsImages(sourceBytes, selectedPageNumbers, fileName.replace(/\.pdf$/i, '')))
   }
 
   // Toute modification des pages périme le fichier déjà généré : on le retire pour ne pas le laisser télécharger.
-  function updatePages(action: Parameters<typeof dispatch>[0]) {
-    setResult(null)
+  function updatePages(action: PagesAction) {
+    clearResult()
     dispatch(action)
   }
 
@@ -53,47 +55,35 @@ export function PdfToImagesTool() {
       )}
 
       {sourceBytes && pages.length > 0 && (
-        <div className="flex flex-col gap-6">
-          <div className="flex items-center justify-between text-sm text-gray-500">
-            <span>{fileName} — {selectedPageNumbers.length} / {pages.length} page(s) sélectionnée(s)</span>
-            <button
-              type="button"
-              onClick={() => updatePages({ type: 'SELECT_ALL' })}
-              className="rounded-md border border-gray-300 px-3 py-1 font-medium text-gray-700 hover:bg-gray-50"
-            >
-              Tout sélectionner
-            </button>
-          </div>
+        <ToolWorkspace
+          summary={`${selectedPageNumbers.length} page${selectedPageNumbers.length > 1 ? 's' : ''} sur ${pages.length}`}
+          undo={{ available: canUndo, onUndo: () => updatePages({ type: 'UNDO' }) }}
+          result={
+            result && {
+              sizeBytes: result.size,
+              onDownload: () => downloadBlob(result, `images-${fileName.replace(/\.pdf$/i, '')}.zip`),
+            }
+          }
+          onReset={reset}
+          actions={
+            <ProcessingButton fullWidth label="Exporter en images (ZIP)" onClick={handleApply} disabled={selectedPageNumbers.length === 0} />
+          }
+        >
+          <p className="mb-4 break-words text-sm font-medium text-muted">{fileName}</p>
+          <PageSelectionBar
+            pageCount={pages.length}
+            selectedCount={selectedPageNumbers.length}
+            onSelectPositions={(positions) => updatePages({ type: 'SELECT_POSITIONS', positions })}
+            onToggleAll={() => updatePages({ type: 'SELECT_ALL' })}
+          />
           <PageThumbnailGrid
             pages={pages}
             selectable
+            getPreview={(page) => renderPagePreview(sourceBytes, page)}
             onReorder={(fromId, toId) => updatePages({ type: 'REORDER', fromId, toId })}
             onToggleSelect={(id) => updatePages({ type: 'TOGGLE_SELECT', id })}
           />
-
-          {result ? (
-            <DownloadResultCard
-              fileSizeBytes={result.size}
-              onDownload={() => downloadBlob(result, `images-${fileName.replace(/\.pdf$/i, '')}.zip`)}
-              onReset={reset}
-            />
-          ) : (
-            <div className="flex justify-center gap-3">
-              <ProcessingButton
-                label="Exporter en images (ZIP)"
-                onClick={handleApply}
-                disabled={selectedPageNumbers.length === 0}
-              />
-              <button
-                type="button"
-                onClick={reset}
-                className="rounded-lg border border-gray-300 px-5 py-3 font-medium text-gray-700 hover:bg-gray-50"
-              >
-                Annuler
-              </button>
-            </div>
-          )}
-        </div>
+        </ToolWorkspace>
       )}
     </ToolLayout>
   )

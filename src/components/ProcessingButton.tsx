@@ -26,12 +26,12 @@ export function ProcessingButton({ label, onClick, disabled, icon, fullWidth = f
   }
 
   return (
-    <div className={`flex flex-col items-center gap-2 ${fullWidth ? 'w-full' : ''}`}>
+    <div className={`flex flex-col items-center gap-2 ${fullWidth ? 'min-w-40 flex-1 lg:w-full' : ''}`}>
       <button
         type="button"
         onClick={handleClick}
         disabled={disabled || isProcessing}
-        className={`flex items-center justify-center gap-2 rounded-lg bg-gold px-6 py-3 font-semibold text-brand-700 shadow-sm transition-colors hover:bg-gold-hover disabled:cursor-not-allowed disabled:bg-gray-300 disabled:text-gray-600 ${fullWidth ? 'w-full' : ''}`}
+        className={`flex items-center justify-center gap-2 rounded-lg bg-gold py-3 font-semibold text-brand-700 shadow-sm transition-colors hover:bg-gold-hover disabled:cursor-not-allowed disabled:bg-gray-300 disabled:text-gray-600 ${fullWidth ? 'w-full px-2 lg:px-6' : 'px-6'}`}
       >
         {isProcessing ? (
           <>

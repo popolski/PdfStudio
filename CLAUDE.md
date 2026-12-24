@@ -43,6 +43,18 @@ PDF vers Excel, Image vers texte.
   des pages invalide le PDF déjà généré pour éviter un téléchargement périmé.
 - `vercel.json` renvoie les routes de l'application vers `index.html` : les
   liens directs et l'actualisation de `/fusion` fonctionnent en production.
+- **Les actions restent toujours visibles** : `ToolWorkspace` les place à droite sur
+  grand écran et en bas de l'écran sur mobile. Tout outil qui affiche des pages ou des
+  réglages passe par lui. Compresser et Image vers texte gardent leur propre mise en page.
+- « Annuler » revient sur la dernière modification des pages (l'historique est dans
+  `usePageEntries`, les cases cochées n'en font pas partie). Le bouton qui ferme le
+  document s'appelle « Changer de fichier » ou « Tout effacer », jamais « Annuler ».
+- Un clic sur une vignette l'agrandit. La grille demande l'image à l'outil par
+  `getPreview`, car elle ne connaît pas le fichier d'origine.
+- Diviser et PDF vers images acceptent une saisie du type « 1-3, 5, 8 »
+  (`parsePageRanges`). Les numéros sont ceux affichés sous les vignettes.
+- L'ouverture d'un PDF affiche sa progression : `PdfDropzone` fournit `onProgress` à
+  `onFiles`, et ignore un second dépôt tant que le premier n'est pas fini.
 
 ## Pièges connus
 
@@ -55,8 +67,12 @@ PDF vers Excel, Image vers texte.
   pivote la page, sans recompresser l'image.
 - **Les erreurs des bibliothèques sont techniques et en anglais.** Ne jamais afficher
   `err.message` : utiliser `toUserMessage`, et `UserError` pour un message déjà rédigé.
-- **Toute modification des pages doit retirer le résultat déjà généré**, dans chaque
-  outil à vignettes (`updatePages`).
+- **Toute modification (pages, réglages, fichier) doit périmer le résultat.** Passer par
+  `useResult` : `clearResult` retire le fichier déjà prêt et fait ignorer celui qui est
+  encore en cours de génération. Un simple `setState(null)` laissait revenir l'ancien
+  fichier quand on modifiait pendant le traitement.
+- **Un panneau collé en bas ne fonctionne pas dans une grille CSS** : il reste enfermé
+  dans sa ligne. D'où la colonne flex de `ToolWorkspace` sur mobile.
 
 ## Décisions à ne pas rouvrir sans redemander
 
